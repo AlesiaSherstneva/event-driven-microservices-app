@@ -31,6 +31,7 @@ public class WebClientSecurityConfig {
 
     private static final String GROUPS_CLAIM = "groups";
     private static final String ROLE_PREFIX = "ROLE_%s";
+    private static final String KEYCLOAK_SESSION_COOKIE = "JSESSIONID";
 
     @Value("${security.logout-success-url}")
     private String logoutSuccessUrl;
@@ -52,6 +53,9 @@ public class WebClientSecurityConfig {
                         .fullyAuthenticated())
                 .logout(logout -> logout
                         .logoutSuccessHandler(oidcClientInitiatedLogoutSuccessHandler())
+                        .invalidateHttpSession(true)
+                        .clearAuthentication(true)
+                        .deleteCookies(KEYCLOAK_SESSION_COOKIE)
                 )
                 .oauth2Client(Customizer.withDefaults())
                 .oauth2Login(oauth2 -> oauth2
