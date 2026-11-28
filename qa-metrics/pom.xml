@@ -12,6 +12,14 @@
     <artifactId>qa-metrics</artifactId>
     <packaging>pom</packaging>
 
+    <dependencies>
+        <dependency>
+            <groupId>com.microservices</groupId>
+            <artifactId>twitter-to-kafka-service</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
+
     <build>
         <plugins>
             <plugin>
@@ -19,9 +27,7 @@
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <configuration>
                     <excludes>
-                        <exclude>
-                            <exclude>**/config/**</exclude>
-                        </exclude>
+                        <exclude>**/config/**</exclude>
                     </excludes>
                 </configuration>
                 <executions>
