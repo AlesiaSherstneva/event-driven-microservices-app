@@ -123,17 +123,8 @@ public class TwitterV2StreamHelper {
             httpPost.setHeader("Content-type", "application/json");
 
             StringEntity body = new StringEntity(getFormattedStringForCreatingRules(rules));
-            httpPost.setEntity(body);
 
-            HttpClientResponseHandler<Void> responseHandler = (ClassicHttpResponse response) -> {
-                final HttpEntity entity = response.getEntity();
-                if (entity != null) {
-                    System.out.println(EntityUtils.toString(entity, "UTF-8"));
-                }
-                return null;
-            };
-
-            httpClient.execute(httpPost, HttpClientContext.create(), responseHandler);
+            executeHttpRequest(httpClient, httpPost, body);
         }
     }
 
@@ -198,21 +189,27 @@ public class TwitterV2StreamHelper {
             httpPost.setHeader("Content-type", "application/json");
 
             StringEntity body = new StringEntity(formatStringForDeletingRules(rules));
-            httpPost.setEntity(body);
 
-            HttpClientResponseHandler<Void> responseHandler = (ClassicHttpResponse response) -> {
-                final HttpEntity entity = response.getEntity();
-                if (entity != null) {
-                    System.out.println(EntityUtils.toString(entity, "UTF-8"));
-                }
-                return null;
-            };
-
-            httpClient.execute(httpPost, HttpClientContext.create(), responseHandler);
+            executeHttpRequest(httpClient, httpPost, body);
         }
     }
 
-    private String formatStringForDeletingRules(List<String> ids) {
+    private void executeHttpRequest(CloseableHttpClient httpClient, HttpPost httpPost, StringEntity body) throws IOException {
+        httpPost.setEntity(body);
+
+        HttpClientResponseHandler<Void> responseHandler = (ClassicHttpResponse response) -> {
+            final HttpEntity entity = response.getEntity();
+            if (entity != null) {
+                LOGGER.info("Twitter rules response: status={}, body={}",
+                        response.getCode(), EntityUtils.toString(entity, "UTF-8"));
+            }
+            return null;
+        };
+
+        httpClient.execute(httpPost, HttpClientContext.create(), responseHandler);
+    }
+
+    String formatStringForDeletingRules(List<String> ids) {
         JSONObject deletingRules = new JSONObject();
         deletingRules.put("ids", new JSONArray(ids));
 
@@ -222,7 +219,7 @@ public class TwitterV2StreamHelper {
         return body.toString();
     }
 
-    private String getFormattedTweet(String data) {
+    String getFormattedTweet(String data) {
         JSONObject jsonData = (JSONObject) new JSONObject(data).get("data");
 
         String[] params = new String[]{
