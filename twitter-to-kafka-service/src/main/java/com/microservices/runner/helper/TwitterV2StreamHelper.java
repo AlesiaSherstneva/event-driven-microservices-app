@@ -137,30 +137,19 @@ public class TwitterV2StreamHelper {
         }
     }
 
-    private String getFormattedStringForCreatingRules(Map<String, String> rules) {
-        StringBuilder formattedString = new StringBuilder("{\"add\": [%s]}");
-
-        if (rules.size() == 1) {
-            String key = rules.keySet().iterator().next();
-            formattedString.append("{\"value\": \"")
-                    .append(key)
-                    .append("\", \"tag\": \"")
-                    .append(rules.get(key))
-                    .append("\"}");
-            return formattedString.toString();
-        } else {
-            for (Map.Entry<String, String> entry : rules.entrySet()) {
-                String value = entry.getKey();
-                String tag = entry.getValue();
-
-                formattedString.append("{\"value\": \"")
-                        .append(value)
-                        .append("\", \"tag\": \"")
-                        .append(tag)
-                        .append("\"},");
-            }
-            return formattedString.substring(0, formattedString.length() - 1);
+    String getFormattedStringForCreatingRules(Map<String, String> rules) {
+        JSONArray rulesArray = new JSONArray();
+        for (Map.Entry<String, String> e : rules.entrySet()) {
+            JSONObject rule = new JSONObject();
+            rule.put("value", e.getKey());
+            rule.put("tag", e.getValue());
+            rulesArray.put(rule);
         }
+
+        JSONObject body = new JSONObject();
+        body.put("add", rulesArray);
+
+        return body.toString();
     }
 
     private List<String> getRules(String bearerToken) throws IOException, URISyntaxException {
@@ -224,21 +213,13 @@ public class TwitterV2StreamHelper {
     }
 
     private String formatStringForDeletingRules(List<String> ids) {
-        StringBuilder formattedString = new StringBuilder("{ \"delete\": { \"ids\": [%s]}}");
+        JSONObject deletingRules = new JSONObject();
+        deletingRules.put("ids", new JSONArray(ids));
 
-        if (ids.size() == 1) {
-            formattedString.append("\"")
-                    .append(ids.get(0))
-                    .append("\"");
-            return formattedString.toString();
-        } else {
-            for (String id : ids) {
-                formattedString.append("\"")
-                        .append(id)
-                        .append("\",");
-            }
-            return formattedString.substring(0, formattedString.length() - 1);
-        }
+        JSONObject body = new JSONObject();
+        body.put("delete", deletingRules);
+
+        return body.toString();
     }
 
     private String getFormattedTweet(String data) {
