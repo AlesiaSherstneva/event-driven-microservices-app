@@ -28,6 +28,7 @@
                 <configuration>
                     <excludes>
                         <exclude>**/config/**</exclude>
+                        <exclude>**/Twitter*StreamRunner.class</exclude>
                     </excludes>
                 </configuration>
                 <executions>
