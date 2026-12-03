@@ -212,7 +212,7 @@ public class TwitterV2StreamHelper {
         }
     }
 
-    private String formatStringForDeletingRules(List<String> ids) {
+    String formatStringForDeletingRules(List<String> ids) {
         JSONObject deletingRules = new JSONObject();
         deletingRules.put("ids", new JSONArray(ids));
 
@@ -222,7 +222,7 @@ public class TwitterV2StreamHelper {
         return body.toString();
     }
 
-    private String getFormattedTweet(String data) {
+    String getFormattedTweet(String data) {
         JSONObject jsonData = (JSONObject) new JSONObject(data).get("data");
 
         String[] params = new String[]{

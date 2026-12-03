@@ -10,7 +10,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -66,5 +71,44 @@ class TwitterV2StreamHelperTest {
                 () -> assertThat(partOfJson.getJSONObject(1).getString("value")).isEqualTo(testRule2),
                 () -> assertThat(partOfJson.getJSONObject(1).getString("tag")).isEqualTo(testTag2)
         );
+    }
+
+    @Test
+    void formatSingleIdForDeletionSuccessfullyTest() {
+        String id = "123";
+
+        String formattedJson = helper.formatStringForDeletingRules(List.of(id));
+
+        JSONArray ids = new JSONObject(formattedJson).getJSONObject("delete").getJSONArray("ids");
+
+        assertThat(ids.toList()).containsExactly(id);
+    }
+
+    @Test
+    void formatMultipleIdsForDeletionSuccessfullyTest() {
+        List<String> idsList = List.of("1", "2", "3");
+
+        String formattedJson = helper.formatStringForDeletingRules(idsList);
+
+        JSONArray ids = new JSONObject(formattedJson).getJSONObject("delete").getJSONArray("ids");
+
+        assertThat(ids.toList()).containsExactlyElementsOf(idsList);
+    }
+
+    @Test
+    void formatsTweetSuccessfullyTest() {
+        String tweetId = "123456789", authorId = "135", text = "Test tweet";
+        String createdAt = ZonedDateTime.now()
+                .format(DateTimeFormatter.ofPattern("EEE MMM dd HH:mm:ss zzz yyyy", Locale.ENGLISH));
+
+        String data = new JSONObject()
+                .put("data", new JSONObject()
+                        .put("created_at", createdAt)
+                        .put("id", tweetId)
+                        .put("text", text)
+                        .put("author_id", authorId)
+                ).toString();
+
+        String formattedTweet = helper.getFormattedTweet(data);
     }
 }
