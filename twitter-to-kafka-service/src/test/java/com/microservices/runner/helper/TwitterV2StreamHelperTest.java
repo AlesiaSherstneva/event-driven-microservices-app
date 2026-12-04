@@ -3,6 +3,7 @@ package com.microservices.runner.helper;
 import com.microservices.config.TwitterToKafkaConfigData;
 import com.microservices.listener.TwitterKafkaStatusListener;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -10,7 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -19,6 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
 @ExtendWith(MockitoExtension.class)
@@ -96,10 +98,11 @@ class TwitterV2StreamHelperTest {
     }
 
     @Test
-    void formatsTweetSuccessfullyTest() {
-        String tweetId = "123456789", authorId = "135", text = "Test tweet";
-        String createdAt = ZonedDateTime.now()
-                .format(DateTimeFormatter.ofPattern("EEE MMM dd HH:mm:ss zzz yyyy", Locale.ENGLISH));
+    void formatTweetSuccessfullyTest() {
+        Long tweetId = 123456789L, authorId = 135L;
+        String text = "Test tweet";
+        ZonedDateTime now = ZonedDateTime.now(ZoneId.of("UTC"));
+        String createdAt = now.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
 
         String data = new JSONObject()
                 .put("data", new JSONObject()
@@ -110,5 +113,34 @@ class TwitterV2StreamHelperTest {
                 ).toString();
 
         String formattedTweet = helper.getFormattedTweet(data);
+
+        JSONObject json = new JSONObject(formattedTweet);
+
+        assertAll(
+                () -> assertThat(json.getLong("id")).isEqualTo(tweetId),
+                () -> assertThat(json.getString("text")).isEqualTo(text),
+                () -> assertThat(json.getJSONObject("user").getLong("id")).isEqualTo(authorId),
+                () -> assertThat(json.getString("created_at")).isEqualTo(
+                        now.format(DateTimeFormatter.ofPattern("EEE MMM dd HH:mm:ss zzz yyyy", Locale.ENGLISH))
+                )
+        );
+    }
+
+    @Test
+    void formatTweetWhenJsonIsNotValidTest() {
+        String data = "not a valid json";
+
+        assertThatThrownBy(() -> helper.getFormattedTweet(data))
+                .isInstanceOf(JSONException.class);
+    }
+
+    @Test
+    void formatTweetWhenDataIsMissingTest() {
+        String data = new JSONObject().toString();
+
+        assertThatThrownBy(() -> helper.getFormattedTweet(data))
+                .isInstanceOf(JSONException.class)
+                .hasMessageContaining("data")
+                .hasMessageContaining("not found");
     }
 }
