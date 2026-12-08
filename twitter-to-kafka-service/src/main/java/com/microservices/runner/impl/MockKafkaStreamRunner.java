@@ -1,9 +1,10 @@
 package com.microservices.runner.impl;
 
 import com.microservices.config.TwitterToKafkaConfigData;
-import com.microservices.exception.TwitterToKafkaException;
 import com.microservices.listener.TwitterKafkaStatusListener;
 import com.microservices.runner.StreamRunner;
+import com.microservices.util.Sleeper;
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,14 +18,19 @@ import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Random;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Component
 @RequiredArgsConstructor
 public class MockKafkaStreamRunner implements StreamRunner {
     private final TwitterToKafkaConfigData config;
     private final TwitterKafkaStatusListener listener;
+    private final ExecutorService executor;
+    private final Sleeper sleeper;
+
+    private final AtomicBoolean running = new AtomicBoolean(false);
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MockKafkaStreamRunner.class);
     private static final Random RANDOM = new Random();
@@ -54,29 +60,30 @@ public class MockKafkaStreamRunner implements StreamRunner {
 
         LOGGER.info("Starting mock filtering twitter streams for keywords: {}", Arrays.toString(keywords));
 
-        simulateTwitterStream(keywords, minTweetLength, maxTweetLength, sleepTimeMs);
+        running.set(true);
+        executor.submit(() -> simulateTwitterStream(keywords, minTweetLength, maxTweetLength, sleepTimeMs));
+    }
+
+    @PreDestroy
+    public void stop() {
+        running.set(false);
     }
 
     private void simulateTwitterStream(String[] keywords, int minTweetLength, int maxTweetLength, long sleepTimeMs) {
-        Executors.newSingleThreadExecutor().submit(() -> {
+        while (running.get()) {
             try {
-                while (true) {
-                    String formattedTweetAsRawJson = getFormattedTweet(keywords, minTweetLength, maxTweetLength);
-                    Status status = TwitterObjectFactory.createStatus(formattedTweetAsRawJson);
-                    listener.onStatus(status);
-                    sleep(sleepTimeMs);
-                }
+                String formattedTweetAsRawJson = getFormattedTweet(keywords, minTweetLength, maxTweetLength);
+                Status status = TwitterObjectFactory.createStatus(formattedTweetAsRawJson);
+                listener.onStatus(status);
+                sleeper.sleep(sleepTimeMs);
             } catch (TwitterException ex) {
                 LOGGER.error("Error creating twitter status!", ex);
+                running.set(false);
+            } catch (InterruptedException ex) {
+                LOGGER.warn("Mock stream interrupted, stopping");
+                Thread.currentThread().interrupt();
+                running.set(false);
             }
-        });
-    }
-
-    private void sleep(long sleepTimeMs) {
-        try {
-            Thread.sleep(sleepTimeMs);
-        } catch (InterruptedException ex) {
-            throw new TwitterToKafkaException("Error while sleeping for waiting new status to create!");
         }
     }
 
