@@ -104,7 +104,7 @@ public class MockKafkaStreamRunner implements StreamRunner {
         return tweet;
     }
 
-    private String gerRandomTweetContent(String[] keywords, int minTweetLength, int maxTweetLength) {
+    String gerRandomTweetContent(String[] keywords, int minTweetLength, int maxTweetLength) {
         StringBuilder tweet = new StringBuilder();
         int tweetLength = RANDOM.nextInt(maxTweetLength - minTweetLength + 1) + minTweetLength;
 

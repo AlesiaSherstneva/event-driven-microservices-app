@@ -1,24 +1,30 @@
 package com.microservices.runner.impl;
 
-import com.microservices.config.TwitterToKafkaConfigData;
-import com.microservices.listener.TwitterKafkaStatusListener;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
-@ExtendWith(MockitoExtension.class)
-class MockKafkaStreamRunnerTest {
-    @Mock
-    private TwitterToKafkaConfigData config;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-    @Mock
-    private TwitterKafkaStatusListener listener;
+class MockKafkaStreamRunnerTest extends MockKafkaStreamRunnerBaseTest {
+    @ParameterizedTest(name = "minTweetLength={0}, maxTweetLength={1}")
+    @CsvSource({"1,  1", "1,  10", "0,  5", "3,  3", "5,  15", "10, 11"})
+    void gerRandomTweetContentSuccessfullyTest(int minTweetLength, int maxTweetLength) {
+        String[] keywords = {"java", "kafka"};
 
-    private MockKafkaStreamRunner runner;
+        for (int i = 0; i < 10; i++) {
+            String content = runner.gerRandomTweetContent(keywords, minTweetLength, maxTweetLength);
+            String[] words = content.split(" ");
 
-    @BeforeEach
-    void setUp() {
-        runner = new MockKafkaStreamRunner(config, listener);
+            assertThat(content).containsAnyOf(keywords);
+            assertThat(words.length).isBetween(minTweetLength, maxTweetLength + 1);
+        }
+    }
+
+    @Test
+    void gerRandomTweetContentWhenMinGreaterThanMaxTest() {
+        assertThatThrownBy(() -> runner.gerRandomTweetContent(new String[]{"java"}, 10, 5))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }
