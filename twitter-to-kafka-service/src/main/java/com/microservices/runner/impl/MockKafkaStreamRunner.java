@@ -87,7 +87,7 @@ public class MockKafkaStreamRunner implements StreamRunner {
         }
     }
 
-    private String getFormattedTweet(String[] keywords, int minTweetLength, int maxTweetLength) {
+    String getFormattedTweet(String[] keywords, int minTweetLength, int maxTweetLength) {
         String[] params = new String[]{
                 ZonedDateTime.now().format(DateTimeFormatter.ofPattern(TWITTER_STATUS_DATE_FORMAT, Locale.ENGLISH)),
                 String.valueOf(ThreadLocalRandom.current().nextLong(Long.MAX_VALUE)),
@@ -108,10 +108,14 @@ public class MockKafkaStreamRunner implements StreamRunner {
         StringBuilder tweet = new StringBuilder();
         int tweetLength = RANDOM.nextInt(maxTweetLength - minTweetLength + 1) + minTweetLength;
 
-        for (int i = 0; i < tweetLength; i++) {
-            tweet.append(WORDS[RANDOM.nextInt(WORDS.length)]).append(" ");
-            if (i == tweetLength / 2) {
-                tweet.append(keywords[RANDOM.nextInt(keywords.length)]).append(" ");
+        if (tweetLength == 0) {
+            tweet.append(keywords[RANDOM.nextInt(keywords.length)]).append(" ");
+        } else {
+            for (int i = 0; i < tweetLength; i++) {
+                tweet.append(WORDS[RANDOM.nextInt(WORDS.length)]).append(" ");
+                if (i == tweetLength / 2) {
+                    tweet.append(keywords[RANDOM.nextInt(keywords.length)]).append(" ");
+                }
             }
         }
 
