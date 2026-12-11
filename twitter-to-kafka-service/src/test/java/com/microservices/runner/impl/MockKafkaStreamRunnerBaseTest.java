@@ -13,16 +13,16 @@ import java.util.concurrent.ExecutorService;
 @ExtendWith(MockitoExtension.class)
 public class MockKafkaStreamRunnerBaseTest {
     @Mock
-    private TwitterToKafkaConfigData config;
+    protected TwitterToKafkaConfigData config;
 
     @Mock
-    private TwitterKafkaStatusListener listener;
+    protected TwitterKafkaStatusListener listener;
 
     @Mock
-    private ExecutorService executor;
+    protected ExecutorService executor;
 
     @Mock
-    private Sleeper sleeper;
+    protected Sleeper sleeper;
 
     protected MockKafkaStreamRunner runner;
 
