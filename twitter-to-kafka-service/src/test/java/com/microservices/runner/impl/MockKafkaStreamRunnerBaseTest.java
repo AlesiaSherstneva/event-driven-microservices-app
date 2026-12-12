@@ -3,31 +3,29 @@ package com.microservices.runner.impl;
 import com.microservices.config.TwitterToKafkaConfigData;
 import com.microservices.listener.TwitterKafkaStatusListener;
 import com.microservices.util.Sleeper;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.util.concurrent.ExecutorService;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith(SpringExtension.class)
+@ContextConfiguration(classes = MockKafkaStreamRunner.class)
 public class MockKafkaStreamRunnerBaseTest {
-    @Mock
+    @MockitoBean
     protected TwitterToKafkaConfigData config;
 
-    @Mock
+    @MockitoBean
     protected TwitterKafkaStatusListener listener;
 
-    @Mock
+    @MockitoBean
     protected ExecutorService executor;
 
-    @Mock
+    @MockitoBean
     protected Sleeper sleeper;
 
+    @Autowired
     protected MockKafkaStreamRunner runner;
-
-    @BeforeEach
-    void setUp() {
-        runner = new MockKafkaStreamRunner(config, listener, executor, sleeper);
-    }
 }
