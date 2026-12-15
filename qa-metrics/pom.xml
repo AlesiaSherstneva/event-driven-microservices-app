@@ -18,6 +18,11 @@
             <artifactId>twitter-to-kafka-service</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>com.microservices</groupId>
+            <artifactId>kafka-to-elastic-service</artifactId>
+            <version>${project.version}</version>
+        </dependency>
     </dependencies>
 
     <build>
