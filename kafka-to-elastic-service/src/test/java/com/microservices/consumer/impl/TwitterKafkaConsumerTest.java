@@ -62,19 +62,19 @@ class TwitterKafkaConsumerTest {
 
     private final MessageListenerContainer listenerContainer = mock(MessageListenerContainer.class);
 
-    private static TwitterAvroModel AVRO_MODEL;
-    private static TwitterIndexModel INDEX_MODEL;
+    private static TwitterAvroModel avroModel;
+    private static TwitterIndexModel indexModel;
 
     @BeforeAll
     static void beforeAll() {
-        AVRO_MODEL = TwitterAvroModel.newBuilder()
+        avroModel = TwitterAvroModel.newBuilder()
                 .setId(1L)
                 .setText("Test tweet")
                 .setUserId(1L)
                 .setCreatedAt(Instant.now().toEpochMilli())
                 .build();
 
-        INDEX_MODEL = TwitterIndexModel.builder().build();
+        indexModel = TwitterIndexModel.builder().build();
     }
 
     @Test
@@ -110,8 +110,8 @@ class TwitterKafkaConsumerTest {
 
     @Test
     void receiveAvroModelAndSentToElasticSuccessfullyTest() {
-        List<TwitterAvroModel> messages = List.of(AVRO_MODEL);
-        List<TwitterIndexModel> transformed = List.of(INDEX_MODEL);
+        List<TwitterAvroModel> messages = List.of(avroModel);
+        List<TwitterIndexModel> transformed = List.of(indexModel);
         List<String> savedIds = List.of("document-id-1");
 
         when(transformer.getElasticModels(messages)).thenReturn(transformed);
@@ -139,7 +139,7 @@ class TwitterKafkaConsumerTest {
 
     @Test
     void receiveAvroModelWhenTransformerThrewExceptionTest() {
-        List<TwitterAvroModel> messages = List.of(AVRO_MODEL);
+        List<TwitterAvroModel> messages = List.of(avroModel);
         String errorMessage = "Transformer is in illegal state";
 
         when(transformer.getElasticModels(anyList()))
@@ -156,8 +156,8 @@ class TwitterKafkaConsumerTest {
 
     @Test
     void receiveAvroModelWhenElasticThrewExceptionTest() {
-        List<TwitterAvroModel> messages = List.of(AVRO_MODEL);
-        List<TwitterIndexModel> transformed = List.of(INDEX_MODEL);
+        List<TwitterAvroModel> messages = List.of(avroModel);
+        List<TwitterIndexModel> transformed = List.of(indexModel);
         String errorMessage = "Elastic database threw exception";
 
         when(transformer.getElasticModels(messages)).thenReturn(transformed);
