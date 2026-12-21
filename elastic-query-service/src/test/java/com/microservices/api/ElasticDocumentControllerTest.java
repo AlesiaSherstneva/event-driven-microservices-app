@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.security.oauth2.resource.OAuth2ResourceServerProperties;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
@@ -46,6 +47,9 @@ class ElasticDocumentControllerTest {
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    private OAuth2AuthorizedClientService authorizedClientService;
 
     @Autowired
     private MockMvc mockMvc;
@@ -111,4 +115,6 @@ class ElasticDocumentControllerTest {
         mockMvc.perform(get(BASE_URI))
                 .andExpect(status().isForbidden());
     }
+
+
 }
