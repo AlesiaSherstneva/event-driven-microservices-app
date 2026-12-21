@@ -12,7 +12,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.Serializable;
 import java.util.List;
-import java.util.Objects;
 
 @Component
 @AllArgsConstructor
@@ -22,7 +21,6 @@ public class QueryServicePermissionEvaluator implements PermissionEvaluator {
     private static final String SUPER_USER_ROLE = "APP_SUPER_USER_ROLE";
 
     @Override
-    @SuppressWarnings("unchecked")
     public boolean hasPermission(Authentication authentication,
                                  Object targetDomain,
                                  Object permission) {
@@ -34,12 +32,22 @@ public class QueryServicePermissionEvaluator implements PermissionEvaluator {
             return true;
         } else if (targetDomain instanceof ElasticQueryServiceRequestModel) {
             return preAuthorize(authentication, ((ElasticQueryServiceRequestModel) targetDomain).getId(), permission);
-        } else if (targetDomain instanceof ResponseEntity) {
-            ElasticQueryServiceAnalyticsResponseModel responseBody =
-                    ((ResponseEntity<ElasticQueryServiceAnalyticsResponseModel>) targetDomain).getBody();
-            Objects.requireNonNull(responseBody);
+        } else if (targetDomain instanceof ResponseEntity<?> responseEntity) {
+            Object body = responseEntity.getBody();
 
-            return postAuthorize(authentication, responseBody.getQueryResponseModels(), permission);
+            if (body instanceof ElasticQueryServiceAnalyticsResponseModel analyticsResponse) {
+                return postAuthorize(authentication, analyticsResponse.getQueryResponseModels(), permission);
+            }
+
+            if (body instanceof List<?> list) {
+                List<ElasticQueryServiceResponseModel> models = list.stream()
+                        .filter(ElasticQueryServiceResponseModel.class::isInstance)
+                        .map(ElasticQueryServiceResponseModel.class::cast)
+                        .toList();
+                return postAuthorize(authentication, models, permission);
+            }
+
+            return false;
         }
 
         return false;
