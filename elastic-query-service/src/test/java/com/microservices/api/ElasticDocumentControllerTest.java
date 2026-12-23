@@ -3,6 +3,7 @@ package com.microservices.api;
 import com.microservices.common.model.ElasticQueryServiceResponseModel;
 import com.microservices.config.WebSecurityConfig;
 import com.microservices.model.ElasticQueryServiceAnalyticsResponseModel;
+import com.microservices.security.AuthorizedClientConfig;
 import com.microservices.security.PermissionType;
 import com.microservices.security.QueryServicePermissionEvaluator;
 import com.microservices.security.TwitterQueryUserDetailsService;
@@ -15,10 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.security.oauth2.resource.OAuth2ResourceServerProperties;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
-import org.springframework.security.oauth2.client.registration.ClientRegistration;
-import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -31,13 +29,19 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Client;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ElasticDocumentController.class)
-@Import({WebSecurityConfig.class, QueryServicePermissionEvaluator.class})
+@Import({
+        WebSecurityConfig.class,
+        QueryServicePermissionEvaluator.class,
+        AuthorizedClientConfig.class
+})
 @ActiveProfiles("test")
 @TestPropertySource(properties = {
         "spring.cloud.config.enabled=false",
@@ -56,25 +60,26 @@ class ElasticDocumentControllerTest {
     @MockitoBean
     private JwtDecoder jwtDecoder;
 
-    @MockitoBean
-    private OAuth2AuthorizedClientService authorizedClientService;
-
     @Autowired
     private MockMvc mockMvc;
 
     private static ElasticQueryServiceResponseModel queryResponseModel;
     private static ElasticQueryServiceAnalyticsResponseModel analyticsResponseModel;
-    private static OAuth2AuthorizedClient authorizedClient;
+    private static OAuth2AccessToken accessToken;
 
     private static final String BASE_URI = "/documents";
+    private static final String BY_ID_URI = BASE_URI + "/{id}";
+    private static final String BY_TEXT_URI = BASE_URI + "/by-text";
+
     private static final String TWEET_ID = "doc-1";
     private static final long USER_ID = 1L;
     private static final String TWEET = "Test tweet";
     private static final long WORD_COUNT = 25L;
     private static final String QUERY_TEXT = "Query text";
+
+    private static final String REQUEST_BODY = new JSONObject().put("text", QUERY_TEXT).toString();
     private static final String ACCESS_TOKEN = "Bearer access token";
     private static final String AUTHORIZED_CLIENT = "keycloak";
-    private static final String PRINCIPAL = "Test User";
 
     @BeforeAll
     static void beforeAll() {
@@ -90,19 +95,12 @@ class ElasticDocumentControllerTest {
                 .wordCount(WORD_COUNT)
                 .build();
 
-        authorizedClient = new OAuth2AuthorizedClient(
-                ClientRegistration.withRegistrationId(AUTHORIZED_CLIENT)
-                        .clientId("client")
-                        .clientSecret("secret")
-                        .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
-                        .tokenUri("http://localhost/token")
-                        .build(),
-                PRINCIPAL,
-                new OAuth2AccessToken(
-                        OAuth2AccessToken.TokenType.BEARER,
-                        ACCESS_TOKEN,
-                        Instant.now(),
-                        Instant.now().plusSeconds(60)));
+        accessToken = new OAuth2AccessToken(
+                OAuth2AccessToken.TokenType.BEARER,
+                ACCESS_TOKEN,
+                Instant.now(),
+                Instant.now().plusSeconds(300)
+        );
     }
 
     @Test
@@ -155,7 +153,7 @@ class ElasticDocumentControllerTest {
     void getDocumentByIdAsSuperUserSuccessfullyTest() throws Exception {
         when(queryService.getDocumentById(TWEET_ID)).thenReturn(queryResponseModel);
 
-        mockMvc.perform(get("%s/{id}".formatted(BASE_URI), TWEET_ID))
+        mockMvc.perform(get(BY_ID_URI, TWEET_ID))
                 .andExpectAll(
                         status().isOk(),
                         jsonPath("$.id").value(TWEET_ID),
@@ -169,7 +167,7 @@ class ElasticDocumentControllerTest {
     void getDocumentByIdAsUserWithPermissionSuccessfullyTest() throws Exception {
         when(queryService.getDocumentById(TWEET_ID)).thenReturn(queryResponseModel);
 
-        mockMvc.perform(get("%s/{id}".formatted(BASE_URI), TWEET_ID))
+        mockMvc.perform(get(BY_ID_URI, TWEET_ID))
                 .andExpectAll(
                         status().isOk(),
                         jsonPath("$.id").value(TWEET_ID),
@@ -179,15 +177,15 @@ class ElasticDocumentControllerTest {
     }
 
     @Test
-    void getDocumentByIdWhenUnauthorizedReturns401() throws Exception {
-        mockMvc.perform(get("%s/{id}".formatted(BASE_URI), TWEET_ID))
+    void getDocumentByIdWhenUserIsUnauthorizedTest() throws Exception {
+        mockMvc.perform(get(BY_ID_URI, TWEET_ID))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     @WithMockTwitterQueryUser
-    void getDocumentByIdWithoutPermissionReturns403() throws Exception {
-        mockMvc.perform(get("%s/{id}".formatted(BASE_URI), TWEET_ID))
+    void getDocumentByIdWhenUserDoesntHaveRequiredPermissionTest() throws Exception {
+        mockMvc.perform(get(BY_ID_URI, TWEET_ID))
                 .andExpect(status().isForbidden());
     }
 
@@ -195,15 +193,65 @@ class ElasticDocumentControllerTest {
     @WithMockTwitterQueryUser(roles = "APP_SUPER_USER_ROLE")
     void getDocumentByTextAsSuperUserSuccessfullyTest() throws Exception {
         when(queryService.getDocumentByText(QUERY_TEXT, ACCESS_TOKEN)).thenReturn(analyticsResponseModel);
-        when(authorizedClientService.loadAuthorizedClient(AUTHORIZED_CLIENT, PRINCIPAL)).thenReturn(authorizedClient);
 
-        mockMvc.perform(post("%s/by-text".formatted(BASE_URI))
-                        .contentType("application/json")
-                        .content(new JSONObject().put("text", QUERY_TEXT).toString()))
+        mockMvc.perform(post(BY_TEXT_URI)
+                        .with(oauth2Client(AUTHORIZED_CLIENT).accessToken(accessToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REQUEST_BODY))
                 .andExpectAll(
                         status().isOk(),
-                        jsonPath("$.wordCount").value(1),
-                        jsonPath("$.queryResponseModels[0].id").value(TWEET_ID)
+                        jsonPath("$.wordCount").value(WORD_COUNT),
+                        jsonPath("$.queryResponseModels[0].id").value(TWEET_ID),
+                        jsonPath("$.queryResponseModels[0].userId").value(USER_ID),
+                        jsonPath("$.queryResponseModels[0].text").value(TWEET)
                 );
+    }
+
+    @Test
+    @WithMockTwitterQueryUser(documentIds = {TWEET_ID}, permission = PermissionType.READ)
+    void getDocumentByTextAsUserWithPermissionSuccessfullyTest() throws Exception {
+        when(queryService.getDocumentByText(QUERY_TEXT, ACCESS_TOKEN)).thenReturn(analyticsResponseModel);
+
+        mockMvc.perform(post(BY_TEXT_URI)
+                        .with(oauth2Client(AUTHORIZED_CLIENT).accessToken(accessToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REQUEST_BODY))
+                .andExpectAll(
+                        status().isOk(),
+                        jsonPath("$.wordCount").value(WORD_COUNT),
+                        jsonPath("$.queryResponseModels[0].id").value(TWEET_ID),
+                        jsonPath("$.queryResponseModels[0].userId").value(USER_ID),
+                        jsonPath("$.queryResponseModels[0].text").value(TWEET)
+                );
+    }
+
+    @Test
+    void getDocumentByTextWhenUserIsUnauthorizedTest() throws Exception {
+        mockMvc.perform(post(BY_TEXT_URI)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(new JSONObject().put("text", QUERY_TEXT).toString()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockTwitterQueryUser
+    void getDocumentByTextWhenUserDoesntHaveRequiredPermissionTest() throws Exception {
+        when(queryService.getDocumentByText(QUERY_TEXT, ACCESS_TOKEN)).thenReturn(analyticsResponseModel);
+
+        mockMvc.perform(post(BY_TEXT_URI)
+                        .with(oauth2Client(AUTHORIZED_CLIENT).accessToken(accessToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REQUEST_BODY))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getDocumentByTextWhenUserDoesntHaveRequiredRoleTest() throws Exception {
+        mockMvc.perform(post(BY_TEXT_URI)
+                        .with(user("Some User").roles("SOME_OTHER_ROLE"))
+                        .with(oauth2Client(AUTHORIZED_CLIENT).accessToken(accessToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(REQUEST_BODY))
+                .andExpect(status().isForbidden());
     }
 }
