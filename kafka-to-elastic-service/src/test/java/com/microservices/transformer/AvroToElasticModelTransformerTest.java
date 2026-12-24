@@ -65,8 +65,7 @@ class AvroToElasticModelTransformerTest {
         }
     }
 
-    private void checkTransformingResult(TwitterAvroModel avroModel,
-                                         TwitterIndexModel indexModel) {
+    private void checkTransformingResult(TwitterAvroModel avroModel, TwitterIndexModel indexModel) {
         assertAll(
                 () -> assertThat(indexModel.getId()).isEqualTo(String.valueOf(avroModel.getId())),
                 () -> assertThat(indexModel.getUserId()).isEqualTo(avroModel.getUserId()),
