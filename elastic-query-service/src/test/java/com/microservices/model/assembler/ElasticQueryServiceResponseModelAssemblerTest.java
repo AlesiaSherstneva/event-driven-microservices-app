@@ -16,6 +16,8 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -37,10 +39,10 @@ class ElasticQueryServiceResponseModelAssemblerTest {
     }
 
     @Test
-    void assembleIndexModelToResponseModelTest() {
+    void assembleSingleIndexModelToResponseModelTest() {
         TwitterIndexModel indexModel = TwitterIndexModel.builder()
                 .id("doc-1")
-                .userId(1L)
+                .userId(21L)
                 .text("Test tweet")
                 .createdAt(LocalDateTime.now())
                 .build();
@@ -48,6 +50,31 @@ class ElasticQueryServiceResponseModelAssemblerTest {
         ElasticQueryServiceResponseModel responseModel = assembler.toModel(indexModel);
 
         checkAssemblingResult(indexModel, responseModel);
+    }
+
+    @Test
+    void assembleMultipleIndexModelsToResponseModelsTest() {
+        TwitterIndexModel firstIndexModel = TwitterIndexModel.builder()
+                .id("doc-1")
+                .userId(1L)
+                .text("First test tweet")
+                .createdAt(LocalDateTime.now().minus(20, ChronoUnit.HOURS))
+                .build();
+        TwitterIndexModel secondIndexModel = TwitterIndexModel.builder()
+                .id("doc-2")
+                .userId(2L)
+                .text("Second test tweet")
+                .createdAt(LocalDateTime.now().plus(10, ChronoUnit.MINUTES))
+                .build();
+        List<TwitterIndexModel> indexModels = List.of(firstIndexModel, secondIndexModel);
+
+        List<ElasticQueryServiceResponseModel> responseModels = assembler.toModels(indexModels);
+
+        assertThat(responseModels).hasSize(2);
+
+        for (int i = 0; i < responseModels.size(); i++) {
+            checkAssemblingResult(indexModels.get(i), responseModels.get(i));
+        }
     }
 
     private void checkAssemblingResult(TwitterIndexModel indexModel, ElasticQueryServiceResponseModel responseModel) {
