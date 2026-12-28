@@ -1,5 +1,6 @@
 package com.microservices.security;
 
+import com.microservices.common.model.ElasticQueryServiceRequestModel;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,16 +29,44 @@ class QueryServicePermissionEvaluatorTest {
 
     private static final String SUPER_USER_ROLE = "APP_SUPER_USER_ROLE";
     private static final String DOC_ID = "doc-1";
+    private static final String TEXT = "text";
+    private static final String READ_PERMISSION = "READ";
 
     @Test
-    void checkPermissionWhenUserIsSuperUserWithoutAuthPermissionsTest() {
+    void checkPermissionWhenUserIsSuperAndTargetDomainDoesNotExistTest() {
         Authentication authentication = authenticationWithPermissions(Map.of());
 
         when(httpServletRequest.isUserInRole(SUPER_USER_ROLE)).thenReturn(true);
 
-        boolean result = evaluator.hasPermission(authentication, null, "READ");
+        boolean checkResult = evaluator.hasPermission(authentication, null, READ_PERMISSION);
 
-        assertThat(result).isTrue();
+        assertThat(checkResult).isTrue();
+    }
+
+    @Test
+    void checkPermissionWhenUserIsNotSuperAndTargetDomainDoesNotExistTest() {
+        Authentication authentication = authenticationWithPermissions(Map.of());
+
+        when(httpServletRequest.isUserInRole(SUPER_USER_ROLE)).thenReturn(false);
+
+        boolean checkResult = evaluator.hasPermission(authentication, null, READ_PERMISSION);
+
+        assertThat(checkResult).isTrue();
+    }
+
+    @Test
+    void checkPermissionWhenUserIsNotSuperAndHasPermissionsForTargetDomainTest() {
+        ElasticQueryServiceRequestModel request = ElasticQueryServiceRequestModel.builder()
+                .id(DOC_ID)
+                .text(TEXT)
+                .build();
+        Authentication authentication = authenticationWithPermissions(Map.of(DOC_ID, PermissionType.READ));
+
+        when(httpServletRequest.isUserInRole(SUPER_USER_ROLE)).thenReturn(false);
+
+        boolean checkResult = evaluator.hasPermission(authentication, request, "READ");
+
+        assertThat(checkResult).isTrue();
     }
 
     private Authentication authenticationWithPermissions(Map<String, PermissionType> permissions) {
