@@ -32,7 +32,8 @@ class QueryServicePermissionEvaluatorTest {
     private QueryServicePermissionEvaluator evaluator;
 
     private static final String SUPER_USER_ROLE = "APP_SUPER_USER_ROLE";
-    private static final String DOC_ID = "doc-1";
+    private static final String DOC_1_ID = "doc-1";
+    private static final String DOC_2_ID = "doc-2";
     private static final String TEXT = "text";
     private static final String READ_PERMISSION = "READ";
 
@@ -61,10 +62,10 @@ class QueryServicePermissionEvaluatorTest {
     @Test
     void checkPermissionWhenUserIsNotSuperAndHasPermissionForTargetDomainTest() {
         ElasticQueryServiceRequestModel request = ElasticQueryServiceRequestModel.builder()
-                .id(DOC_ID)
+                .id(DOC_1_ID)
                 .text(TEXT)
                 .build();
-        Authentication authentication = authenticationWithPermissions(Map.of(DOC_ID, PermissionType.READ));
+        Authentication authentication = authenticationWithPermissions(Map.of(DOC_1_ID, PermissionType.READ));
 
         when(httpServletRequest.isUserInRole(SUPER_USER_ROLE)).thenReturn(false);
 
@@ -76,7 +77,7 @@ class QueryServicePermissionEvaluatorTest {
     @Test
     void checkPermissionWhenUserIsNotSuperAndDoesNotHavePermissionForTargetDomainTest() {
         ElasticQueryServiceRequestModel request = ElasticQueryServiceRequestModel.builder()
-                .id(DOC_ID)
+                .id(DOC_1_ID)
                 .text(TEXT)
                 .build();
         Authentication authentication = authenticationWithPermissions(Map.of());
@@ -89,13 +90,13 @@ class QueryServicePermissionEvaluatorTest {
     }
 
     @Test
-    void checkPermissionWhenUserIsNotSuperAndHasPermissionForAnalyticsResponseEntityTest() {
+    void checkPermissionWhenUserIsNotSuperAndHasPermissionForResponseEntityWithStatisticsTest() {
         ElasticQueryServiceAnalyticsResponseModel analyticsResponseModel =
                 ElasticQueryServiceAnalyticsResponseModel.builder()
-                        .queryResponseModels(List.of(createResponseModel(DOC_ID)))
+                        .queryResponseModels(List.of(createResponseModel(DOC_1_ID)))
                         .wordCount(235L)
                         .build();
-        Authentication authentication = authenticationWithPermissions(Map.of(DOC_ID, PermissionType.READ));
+        Authentication authentication = authenticationWithPermissions(Map.of(DOC_1_ID, PermissionType.READ));
 
         when(httpServletRequest.isUserInRole(SUPER_USER_ROLE)).thenReturn(false);
 
@@ -106,13 +107,42 @@ class QueryServicePermissionEvaluatorTest {
         assertThat(checkResult).isTrue();
     }
 
-    private Authentication authenticationWithPermissions(Map<String, PermissionType> permissions) {
-        TwitterQueryUser user = TwitterQueryUser.builder()
-                .username("Test User")
-                .authorities(List.of(new SimpleGrantedAuthority("ROLE_APP_USER_ROLE")))
-                .permissions(permissions)
-                .build();
-        return new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
+    @Test
+    void checkPermissionWhenUserIsNotSuperAndHasNotAllPermissionForResponseEntityWithStatisticsTest() {
+        ElasticQueryServiceAnalyticsResponseModel analyticsResponseModel =
+                ElasticQueryServiceAnalyticsResponseModel.builder()
+                        .queryResponseModels(
+                                List.of(createResponseModel(DOC_1_ID), createResponseModel(DOC_2_ID))
+                        )
+                        .wordCount(10000L)
+                        .build();
+        Authentication authentication = authenticationWithPermissions(Map.of(DOC_1_ID, PermissionType.READ));
+
+        when(httpServletRequest.isUserInRole(SUPER_USER_ROLE)).thenReturn(false);
+
+        boolean checkResult = evaluator.hasPermission(
+                authentication, ResponseEntity.ok(analyticsResponseModel), READ_PERMISSION
+        );
+
+        assertThat(checkResult).isFalse();
+    }
+
+    @Test
+    void checkPermissionWhenUserIsNotSuperAndHasPermissionForResponseEntityWithoutStatisticsTest() {
+        ResponseEntity<List<ElasticQueryServiceResponseModel>> responseEntity =
+                ResponseEntity.ok(List.of(createResponseModel(DOC_1_ID)));
+        Authentication authentication = authenticationWithPermissions(Map.of(DOC_1_ID, PermissionType.READ));
+
+        when(httpServletRequest.isUserInRole(SUPER_USER_ROLE)).thenReturn(false);
+
+        boolean checkResult = evaluator.hasPermission(authentication, responseEntity, READ_PERMISSION);
+
+        assertThat(checkResult).isTrue();
+    }
+
+    @Test
+    void checkPermissionWhenUserIsNotSuperAndHasNotAllPermissionForResponseEntityWithoutStatisticsTest() {
+
     }
 
     private ElasticQueryServiceResponseModel createResponseModel(String id) {
@@ -122,5 +152,14 @@ class QueryServicePermissionEvaluatorTest {
                 .text(TEXT)
                 .createdAt(LocalDateTime.now())
                 .build();
+    }
+
+    private Authentication authenticationWithPermissions(Map<String, PermissionType> permissions) {
+        TwitterQueryUser user = TwitterQueryUser.builder()
+                .username("Test User")
+                .authorities(List.of(new SimpleGrantedAuthority("ROLE_APP_USER_ROLE")))
+                .permissions(permissions)
+                .build();
+        return new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
     }
 }
