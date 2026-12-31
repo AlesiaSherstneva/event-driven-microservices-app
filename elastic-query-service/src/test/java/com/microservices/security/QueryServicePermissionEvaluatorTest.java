@@ -69,7 +69,7 @@ class QueryServicePermissionEvaluatorTest {
 
         when(httpServletRequest.isUserInRole(SUPER_USER_ROLE)).thenReturn(false);
 
-        boolean checkResult = evaluator.hasPermission(authentication, request, "READ");
+        boolean checkResult = evaluator.hasPermission(authentication, request, READ_PERMISSION);
 
         assertThat(checkResult).isTrue();
     }
@@ -84,7 +84,7 @@ class QueryServicePermissionEvaluatorTest {
 
         when(httpServletRequest.isUserInRole(SUPER_USER_ROLE)).thenReturn(false);
 
-        boolean checkResult = evaluator.hasPermission(authentication, request, "READ");
+        boolean checkResult = evaluator.hasPermission(authentication, request, READ_PERMISSION);
 
         assertThat(checkResult).isFalse();
     }
@@ -142,7 +142,15 @@ class QueryServicePermissionEvaluatorTest {
 
     @Test
     void checkPermissionWhenUserIsNotSuperAndHasNotAllPermissionForResponseEntityWithoutStatisticsTest() {
+        ResponseEntity<List<ElasticQueryServiceResponseModel>> responseEntity =
+                ResponseEntity.ok(List.of(createResponseModel(DOC_1_ID), createResponseModel(DOC_2_ID)));
+        Authentication authentication = authenticationWithPermissions(Map.of(DOC_1_ID, PermissionType.READ));
 
+        when(httpServletRequest.isUserInRole(SUPER_USER_ROLE)).thenReturn(false);
+
+        boolean checkResult = evaluator.hasPermission(authentication, responseEntity, READ_PERMISSION);
+
+        assertThat(checkResult).isFalse();
     }
 
     private ElasticQueryServiceResponseModel createResponseModel(String id) {
@@ -152,6 +160,29 @@ class QueryServicePermissionEvaluatorTest {
                 .text(TEXT)
                 .createdAt(LocalDateTime.now())
                 .build();
+    }
+
+    @Test
+    void checkPermissionWhenUserIsNotSuperAndUnsupportedBodyWasReturnedTest() {
+        ResponseEntity<String> responseEntity = ResponseEntity.ok("some wrong response body");
+        Authentication authentication = authenticationWithPermissions(Map.of());
+
+        when(httpServletRequest.isUserInRole(SUPER_USER_ROLE)).thenReturn(false);
+
+        boolean checkResult = evaluator.hasPermission(authentication, responseEntity, READ_PERMISSION);
+
+        assertThat(checkResult).isFalse();
+    }
+
+    @Test
+    void checkPermissionWhenUserIsNotSuperAndUnsupportedTargetDomainWasReturnedTest() {
+        Authentication authentication = authenticationWithPermissions(Map.of());
+
+        when(httpServletRequest.isUserInRole(SUPER_USER_ROLE)).thenReturn(false);
+
+        boolean checkResult = evaluator.hasPermission(authentication, "some wrong target domain", READ_PERMISSION);
+
+        assertThat(checkResult).isFalse();
     }
 
     private Authentication authenticationWithPermissions(Map<String, PermissionType> permissions) {
